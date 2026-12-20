@@ -1,0 +1,87 @@
+{
+  "recording": "Musopen Symphony, Brahms Symphony No. 2 in D major, Op. 73, I. Allegro non troppo",
+  "source": "https://upload.wikimedia.org/wikipedia/commons/9/97/Brahms_-_Symphony_No._2_in_D_major%2C_Op._73_-_I._Allegro_non_troppo_%28Musopen_Symphony%29.flac",
+  "sha256": "55df40aa08056621f5d4697658198f8d4af57068b789d4dd68c9620f9388e3a9",
+  "rate": 48000,
+  "exposition_repeat": false,
+  "measure_order": "1-178, 187-531",
+  "tuning_a4_hz_estimate": 442.94,
+  "score": "Local 531-measure MusicXML, first movement, combined A clarinets on P3",
+  "status": "Approximate score-to-audio chroma alignment with spectral spot checks. No performer sign-off.",
+  "anchors": [
+    {
+      "measure": 167,
+      "beat": 1,
+      "seconds": 308.7,
+      "pass": 1
+    },
+    {
+      "measure": 171,
+      "beat": 1,
+      "seconds": 316.35,
+      "pass": 1
+    },
+    {
+      "measure": 174,
+      "beat": 1,
+      "seconds": 321.9,
+      "pass": 1
+    },
+    {
+      "measure": 413,
+      "beat": 1,
+      "seconds": 747.15,
+      "pass": 1
+    },
+    {
+      "measure": 417,
+      "beat": 1,
+      "seconds": 754.2,
+      "pass": 1
+    },
+    {
+      "measure": 463,
+      "beat": 2,
+      "seconds": 843.75,
+      "pass": 1
+    },
+    {
+      "measure": 499,
+      "beat": 3,
+      "seconds": 927.3,
+      "pass": 1
+    },
+    {
+      "measure": 506,
+      "beat": 1,
+      "seconds": 943.58,
+      "pass": 1
+    }
+  ],
+  "clips": [
+    {
+      "id": "sparse",
+      "measures": "167-173",
+      "start_s": 304,
+      "end_s": 326
+    },
+    {
+      "id": "doubling",
+      "measures": "413-416",
+      "start_s": 742,
+      "end_s": 759
+    },
+    {
+      "id": "rest-exit",
+      "measures": "463-505",
+      "start_s": 836,
+      "end_s": 855
+    },
+    {
+      "id": "rest-return",
+      "measures": "463-505",
+      "start_s": 918,
+      "end_s": 947
+    }
+  ]
+}

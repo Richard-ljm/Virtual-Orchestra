@@ -1,0 +1,15 @@
+# Research inputs, local builds and environment
+/.venv/
+/datasets/
+/scores/
+/models/
+/build/
+/legacy/
+/project_brahms2_m1/
+/project_phase0_spheres/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

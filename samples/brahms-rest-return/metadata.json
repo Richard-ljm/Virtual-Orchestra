@@ -1,0 +1,44 @@
+{
+  "id": "rest-return",
+  "measures": "463-505",
+  "start_s": 918,
+  "end_s": 947,
+  "target": "both clarinets",
+  "reference_available": false,
+  "recording": "Musopen Symphony, Brahms Symphony No. 2 in D major, Op. 73, I. Allegro non troppo",
+  "alignment_sha256": "c66804910bf87b16fb92f1233ae16a9fe4e7f09a220a00b7c428f60c56fcc51e",
+  "model": "SynthSOD-woodwinds/shared-stereo-mask-v1",
+  "weights": "c0df32c6a9ee50f066ef3f1c0edda3d040d4f328ff876759bd0ec4fd8f2ae828",
+  "M1": 0.8971980293674768,
+  "M2": [
+    1.0,
+    1.0,
+    0.4202395595183746,
+    0.9426362645533448,
+    1.0,
+    1.0
+  ],
+  "edges_hz": [
+    125,
+    250,
+    500,
+    1000,
+    2000
+  ],
+  "sample_rate": 48000,
+  "samples": 1392000,
+  "stereo_gain": 0.25,
+  "max_reconstruction_error": {
+    "M1": 3.0517578125e-05,
+    "M2": 3.0517578125e-05,
+    "full": 3.0517578125e-05,
+    "gated": 3.0517578125e-05
+  },
+  "blind_order": [
+    "gated",
+    "M1",
+    "full",
+    "M2",
+    "M0"
+  ]
+}

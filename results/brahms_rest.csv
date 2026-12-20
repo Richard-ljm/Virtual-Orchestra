@@ -1,0 +1,5 @@
+id,method,settled_rest_s,change_pct
+brahms-rest-exit,M2,10.25,0.5534256154646203
+brahms-rest-exit,gated,10.25,0.0
+brahms-rest-return,M2,8.65,1.7003453541638025
+brahms-rest-return,gated,8.65,0.0

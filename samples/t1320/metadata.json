@@ -1,0 +1,62 @@
+{
+  "id": "t1320",
+  "work": "Tchaikovsky",
+  "split": "validation",
+  "start_s": 1320,
+  "end_s": 1332,
+  "reason": "best active M2",
+  "target": "both clarinets",
+  "M1": 0.8971980293674768,
+  "M2": [
+    1.0,
+    1.0,
+    0.4202395595183746,
+    0.9426362645533448,
+    1.0,
+    1.0
+  ],
+  "edges_hz": [
+    125,
+    250,
+    500,
+    1000,
+    2000
+  ],
+  "n_fft": 4096,
+  "hop": 1024,
+  "model": "SynthSOD-woodwinds/shared-stereo-mask-v1",
+  "weights": "c0df32c6a9ee50f066ef3f1c0edda3d040d4f328ff876759bd0ec4fd8f2ae828",
+  "sample_rate": 48000,
+  "headroom": 0.25,
+  "manifest_sha256": "e3d9f20c887afe4728eed882baaa5aa65c8dfa4131d7592307b6461203e3c93d",
+  "training_split": "fit",
+  "cross": [
+    1.7090205499119084e-06,
+    0.021911753556211937,
+    0.29144993679181186,
+    4.029113965867665,
+    0.6576323249230113,
+    0.04398581239337816
+  ],
+  "energy": [
+    1.315017431318819e-06,
+    0.009035732274290536,
+    0.6935328438032218,
+    4.274304010334105,
+    0.6188375632166961,
+    0.026342237487116345
+  ],
+  "samples": 576000,
+  "stereo_gain": 0.25,
+  "max_reconstruction_error": {
+    "M1": 3.0517578125e-05,
+    "M2": 3.0517578125e-05,
+    "full": 3.0517578125e-05
+  },
+  "blind_order": [
+    "M2",
+    "M1",
+    "full",
+    "M0"
+  ]
+}
