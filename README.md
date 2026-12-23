@@ -52,27 +52,32 @@ The switch leaves 600 ms for decay, fades processing out over 400 ms and brings 
 
 ## Reproduce the study
 
-Tested with Python 3.13 on Windows using four CPU threads. Run from the repository root. The first command after activation installs the CPU build of PyTorch. On macOS or Linux use `source .venv/bin/activate` and the appropriate PyTorch wheel.
+Use Python 3.13 with [uv](https://docs.astral.sh/uv/). From the repository root, verify the published results without downloading the source recordings. The lock selects CPU PyTorch on Linux and Windows.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python verify_results.py
-python prepare.py
-python -m unittest discover -s tests -v
-python -m orchestra study --audio build/audio
-python -m orchestra brahms
-python verify_results.py build
-python -m orchestra blind
+```bash
+uv sync --locked
+uv run --locked python verify_results.py
+uv run --locked python -m unittest discover -s tests -v
 ```
+
+To reproduce the full study, including the optional full-resolution WAVs, run the following commands. The checkpoint-dependent test runs after preparation.
+
+```bash
+uv run --locked python prepare.py
+uv run --locked python -m unittest discover -s tests -v
+uv run --locked python -m orchestra study --audio build/audio
+uv run --locked python -m orchestra brahms
+uv run --locked python verify_results.py build
+uv run --locked python -m orchestra blind
+```
+
+See the [follow-up protocol](PROTOCOL.md) for the planned neural comparison and the new passage list.
 
 * To audit just the published results, run `python verify_results.py` with NumPy, SciPy and SoundFile. For randomized copies of the published examples, run `python -m orchestra blind --samples samples` after installing all requirements. Compare files in `build/blind` before opening each folder's `metadata.json` answer key.
 * `prepare.py` checks for local files first. A new setup downloads the [StereoMix archive](https://zenodo.org/records/17347681), the [SynthSOD woodwinds checkpoint](https://github.com/repertorium/SynthSOD-Baseline/releases/tag/pretrained-models) and the [Musopen FLAC](https://commons.wikimedia.org/wiki/File:Brahms_-_Symphony_No._2_in_D_major,_Op._73_-_I._Allegro_non_troppo_(Musopen_Symphony).flac). Allow roughly 3 GB of downloads and 11 GB of free disk space with full renders. Use `python prepare.py model spheres` for the quantitative experiment alone.
 * Manual setup also works. Extract the StereoMix ZIP under `datasets/the_spheres/stereo_mix/`. The two work directories should be under `TheSpheresDataset-StereoMix/TheSpheres_data/`. Use `--data PATH` to point at another `TheSpheres_data` directory. Save `exp/train_xumx_synthsod_woodwinds/best_model.pth` as `models/woodwinds.pth` and the named recording as `datasets/brahms.flac`.
 * New runs write to `build/`. Omit `--audio build/audio` to skip full-resolution renders. With that flag each validation and test folder contains `section.wav`, a metadata record, and per-method `audience_minus.wav` and `removed.wav`. Float WAVs retain the unscaled stem sum and may exceed full scale. Use the level-matched FLACs for playback.
-* The cache includes an input digest, checkpoint identity and inference settings. On cache hits inference time is blank. Supply a fresh `--cache` directory for timings. To regenerate the optional figure, install Matplotlib and run `python plot_results.py`.
+* The cache includes an input digest, checkpoint identity and inference settings. On cache hits inference time is blank. Supply a fresh `--cache` directory for timings. To regenerate the optional figure, run `uv run --locked python plot_results.py`.
 
 ## Protocol
 
