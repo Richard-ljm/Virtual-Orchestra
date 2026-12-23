@@ -2,9 +2,9 @@
 
 Can a small PyTorch network learn when and how strongly to subtract a frozen clarinet estimate?
 
-**M3 changed less of the orchestra during rests than M1 in all 23 eligible Mozart excerpts.** Median active improvement remained close to M1 on both sets. The worst new passage still lost 9.20 dB under M3. These results support selective processing with a bypass option.
+**M3 changed less of the orchestra during rests than M1 in all 23 eligible Mozart excerpts.** Median active improvement remained close to M1 on both sets. On the worst additional passage, M3 increased squared error to 8.3 times that of the original (−9.20 dB improvement). These results support selective processing with a bypass option.
 
-[Original baseline report](Report.pdf) · [Listen to the comparisons](#listening-guide) · [Results by passage](results/metrics.csv) · [Reproduce the study](#reproduce-the-study)
+[Six-page report (PDF)](Report.pdf) · [Read online](Report.md) · [Listen to the comparisons](#listening-guide) · [Results by passage](results/metrics.csv) · [Reproduce the study](#reproduce-the-study)
 
 ## Run the Streamlit demo
 
@@ -14,6 +14,8 @@ Clone the repository and run these commands from its root with [uv](https://docs
 uv sync --locked
 uv run --locked streamlit run app.py
 ```
+
+When reusing a Python environment that contains unrelated packages, add `--inexact` to `uv sync` to retain them.
 
 Open [localhost:8501](http://localhost:8501). Select one of seven passages, compare treatments, then choose **M3 → Run M3 on this passage** to compute the gain map and download a fresh WAV. **Compare** shows both Mozart evaluations and validation. **Training** shows the learning curves and the report.
 
@@ -117,4 +119,4 @@ See the [follow-up protocol](PROTOCOL.md) for the predeclared neural comparison 
 
 ## Sources and reuse
 
-See [audio credits and licensing](CREDITS.md) before reusing excerpts. The model and data remain separate downloads. This project covers offline section attenuation. It makes no claim to separate two individuals from a commercial recording.
+See [audio credits and licensing](CREDITS.md) before reusing excerpts. The model and data remain separate downloads. Codex assisted with implementation, testing, analysis and writing. The [initial baseline](https://github.com/Richard-ljm/Virtual-Orchestra/tree/9f7731d) was recorded in one commit. The [extension protocol](PROTOCOL.md) documents the follow-up design. This project covers offline section attenuation. It makes no claim to separate two individuals from a commercial recording.
