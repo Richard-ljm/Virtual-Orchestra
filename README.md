@@ -1,40 +1,55 @@
 # Clarinet Section Attenuation in Orchestral Recordings
 
-Can six frequency-dependent gains preserve more of the orchestra than one gain applied to the same clarinet estimate?
+Can a small PyTorch network learn when and how strongly to subtract a frozen clarinet estimate?
 
-**On Mozart's Symphony No. 40, the uniform gain was slightly better on typical active passages.** Its median error improvement was 1.39 dB, compared with 1.35 dB for the six-band version. Each improved on the original in 50 of 55 active passages. The smaller median rest change for six bands came with a larger worst case.
+**M3 changed less of the orchestra during rests than M1 in all 23 eligible Mozart excerpts.** Median active improvement remained close to M1 on both sets. The worst new passage still lost 9.20 dB under M3. These results support selective processing with a bypass option.
 
-[One-page report](Report.pdf) · [Listen to the comparisons](#listening-guide) · [Results by passage](results/metrics.csv) · [Reproduce the study](#reproduce-the-study)
+[Original baseline report](Report.pdf) · [Listen to the comparisons](#listening-guide) · [Results by passage](results/metrics.csv) · [Reproduce the study](#reproduce-the-study)
 
-![Paired results on Mozart. A uniform gain beats six bands on 33 of 55 active passages.](results/mozart.png)
+![Active error improvement on both Mozart sets](results/mozart.png)
 
 ## What the numbers mean
 
-The Spheres supplies synchronized stereo stems. The two clarinets sum to **C**. All other instruments sum to the ideal accompaniment **B**. The model receives the reconstructed mix **X = B + C** and estimates the clarinet section **D**. Both treatments use the same cached estimate.
+The Spheres supplies synchronized stereo stems. The two clarinets sum to **C**. All other instruments sum to the ideal accompaniment **B**. The model receives the reconstructed mix **X = B + C** and estimates the clarinet section **D**. All treatments use the same cached estimate.
 
-| Method | Processing | Active improvement | Worst active | Rest change | B-only change | Render ms/s |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| M0 | Original X | 0.00 dB | 0.00 dB | 0.00% | 0.00% | 0.05 |
-| M1 | X − 0.8972 D | +1.39 dB | −1.99 dB | 5.09% | 7.17% | 0.10 |
-| M2 | X − six-band estimate | +1.35 dB | −1.32 dB | 4.16% | 6.92% | 8.22 |
+| Mozart set | Treatment | Active dB ↑ | Worst dB ↑ | Rest % ↓ | B only % ↓ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Original | M0 · untouched | 0 | 0 | 0 | 0 |
+| Original | Full · subtract D | 1.370 | −2.57 | 5.67 | 7.99 |
+| Original | M1 · uniform | 1.387 | −1.99 | 5.09 | 7.17 |
+| Original | M2 · six bands | 1.349 | −1.32 | 4.16 | 6.92 |
+| Original | M3 · neural | 1.384 | −1.49 | 4.27 | 6.57 |
+| Additional | M0 · untouched | 0 | 0 | 0 | 0 |
+| Additional | Full · subtract D | 1.438 | −11.28 | 7.54 | 9.37 |
+| Additional | M1 · uniform | 1.469 | −10.37 | 6.77 | 8.41 |
+| Additional | M2 · six bands | 1.502 | −6.15 | 7.07 | 7.52 |
+| Additional | M3 · neural | 1.454 | −9.20 | 6.18 | 7.37 |
 
-The table shows Mozart medians except for the worst active column. The 60 test clips contain 55 with active blocks, 18 with settled rests and 60 background-only probes. A clip may contain both activity and rest. M1 and M2 each require the same additional **31.0 ms of CPU inference per second** on the measured machine. Costs exclude disk I/O, scoring and the separate background probe.
+Values are medians except for worst active error improvement. The original 60 Mozart clips had 55 active and 18 rest cases. The [20 additional clips](check.csv) had 20 active and five rest cases. Each clip can contain both. The original benchmark had already been inspected before the extension. The additional passages come from the same recording and were fixed before training.
 
 * **Active improvement** is `10 log10 ((sum |X − B|² + ε) / (sum |Y − B|² + ε))`. Positive values mean less error in the accompaniment Y. They do not measure clarinet attenuation directly.
 * **Rest change** is `100 × RMS(Y − X) / RMS(X)` inside settled rests. **B-only change** runs the separator again with B alone and measures the same ratio against B over the whole clip. Lower is better. Missing regions have empty cells.
-* **Paired results matter.** M1 beat M2 on 33 active clips. M2 reduced changes on only 8 of 18 rest clips and 20 of 60 background-only clips. Its largest test rest change was 12.02% versus 10.89% for M1. At 19:30 in Mozart, both treatments increased error. Keep M1 as the baseline and improve the estimator before recommending a practice track.
+* **Paired outcomes** show M3 beat M1 on 17/55 original and 11/20 additional active passages. The median paired differences were −0.025 and +0.003 dB. M3 lowered background-only change in 48/60 and 17/20 clips respectively. A lower change alone can be achieved by subtracting less.
 
 See [summary](results/summary.csv), [frozen gains](results/gains.json), [solo probes](results/solo_probes.csv) and [runtime](results/runtime.json). One recording project and one cross-work split limit how far these results generalize. No player preference or live performance outcome was measured.
 
+## Trainable gain network
+
+The [M3 implementation](orchestra/neural.py) takes 30 log-power, ratio and temporal features per frame. It fits a 30 → 32 → 16 → 6 MLP with two ReLU layers and six sigmoid gains. A normalized quadratic spectral objective trains the 1,622 parameters with an adjacent-frame penalty. Only the Tchaikovsky fit clips contribute gradients and feature normalization. Validation selected epoch 24 of 44. The two Mozart sets were evaluated after saving the [checkpoint](results/m3.pt).
+
+![Training and validation loss at each epoch](results/training.png)
+
+[Training configuration](results/training.json) · [Learning curves](results/history.csv) · [Design before training](PROTOCOL.md)
+
 ## Listening guide
 
-Download the repository or open a file and choose **Download raw file**. All FLACs share a gain of 0.25, 48 kHz stereo and matching boundaries within each set. Disable automatic loudness normalization. Start with M0 and the ideal, then compare M1 and M2. Listen to the removed track for instruments that should have stayed.
+Download the repository or open a file and choose **Download raw file**. All FLACs share a gain of 0.25, 48 kHz stereo and matching boundaries within each set. Disable automatic loudness normalization. Start with M0 and the ideal, then compare M1, M2 and M3. Listen to the removed track for instruments that should have stayed.
 
 | Development passage | Why it is included | Matched audio |
 | --- | --- | --- |
-| Tchaikovsky 22:00–22:12 | Best M2 result on validation, +1.84 dB | [Original](samples/t1320/M0.flac) · [Ideal](samples/t1320/ideal.flac) · [M1](samples/t1320/M1.flac) · [M2](samples/t1320/M2.flac) · [Removed](samples/t1320/M2_removed.flac) |
-| Tchaikovsky 16:00–16:12 | M1 increases error by 0.027 dB, M2 improves by 0.194 dB | [Original](samples/t0960/M0.flac) · [Ideal](samples/t0960/ideal.flac) · [M1](samples/t0960/M1.flac) · [M2](samples/t0960/M2.flac) · [Removed](samples/t0960/M1_removed.flac) |
-| Tchaikovsky 13:30–13:42 | Worst validation rest change, 17.52% for M2 | [Original](samples/t0810/M0.flac) · [Ideal](samples/t0810/ideal.flac) · [M1](samples/t0810/M1.flac) · [M2](samples/t0810/M2.flac) · [Removed](samples/t0810/M2_removed.flac) |
+| Tchaikovsky 22:00–22:12 | Best M2 result on validation, +1.84 dB | [Original](samples/t1320/M0.flac) · [Ideal](samples/t1320/ideal.flac) · [M1](samples/t1320/M1.flac) · [M2](samples/t1320/M2.flac) · [M3](samples/t1320/M3.flac) · [Removed](samples/t1320/M2_removed.flac) |
+| Tchaikovsky 16:00–16:12 | M1 increases error by 0.027 dB, M3 improves by 0.066 dB | [Original](samples/t0960/M0.flac) · [Ideal](samples/t0960/ideal.flac) · [M1](samples/t0960/M1.flac) · [M2](samples/t0960/M2.flac) · [M3](samples/t0960/M3.flac) · [Removed](samples/t0960/M1_removed.flac) |
+| Tchaikovsky 13:30–13:42 | Worst validation rest change, 17.52% for M2 | [Original](samples/t0810/M0.flac) · [Ideal](samples/t0810/ideal.flac) · [M1](samples/t0810/M1.flac) · [M2](samples/t0810/M2.flac) · [M3](samples/t0810/M3.flac) · [Removed](samples/t0810/M2_removed.flac) |
 
 Every folder also has `full.flac` (subtract D at unit gain) and the corresponding difference tracks. In the three Tchaikovsky folders, `ideal_minus_first.flac` keeps the second clarinet for a separate play-along comparison. All quantitative results target both clarinets together. Separate solo-input tests showed losses of 4.17 dB for piccolo at 16:00 and 2.93 dB for first oboe at 13:30 with M2. These probes measure susceptibility. They cannot isolate each instrument's loss in the full mix.
 
@@ -71,13 +86,13 @@ uv run --locked python verify_results.py build
 uv run --locked python -m orchestra blind
 ```
 
-See the [follow-up protocol](PROTOCOL.md) for the planned neural comparison and the new passage list.
+See the [follow-up protocol](PROTOCOL.md) for the predeclared neural comparison and the new passage list.
 
 * To audit just the published results, run `python verify_results.py` with NumPy, SciPy and SoundFile. For randomized copies of the published examples, run `python -m orchestra blind --samples samples` after installing all requirements. Compare files in `build/blind` before opening each folder's `metadata.json` answer key.
 * `prepare.py` checks for local files first. A new setup downloads the [StereoMix archive](https://zenodo.org/records/17347681), the [SynthSOD woodwinds checkpoint](https://github.com/repertorium/SynthSOD-Baseline/releases/tag/pretrained-models) and the [Musopen FLAC](https://commons.wikimedia.org/wiki/File:Brahms_-_Symphony_No._2_in_D_major,_Op._73_-_I._Allegro_non_troppo_(Musopen_Symphony).flac). Allow roughly 3 GB of downloads and 11 GB of free disk space with full renders. Use `python prepare.py model spheres` for the quantitative experiment alone.
 * Manual setup also works. Extract the StereoMix ZIP under `datasets/the_spheres/stereo_mix/`. The two work directories should be under `TheSpheresDataset-StereoMix/TheSpheres_data/`. Use `--data PATH` to point at another `TheSpheres_data` directory. Save `exp/train_xumx_synthsod_woodwinds/best_model.pth` as `models/woodwinds.pth` and the named recording as `datasets/brahms.flac`.
 * New runs write to `build/`. Omit `--audio build/audio` to skip full-resolution renders. With that flag each validation and test folder contains `section.wav`, a metadata record, and per-method `audience_minus.wav` and `removed.wav`. Float WAVs retain the unscaled stem sum and may exceed full scale. Use the level-matched FLACs for playback.
-* The cache includes an input digest, checkpoint identity and inference settings. On cache hits inference time is blank. Supply a fresh `--cache` directory for timings. To regenerate the optional figure, run `uv run --locked python plot_results.py`.
+* The study command fits M1 and M2 and retrains M3 before scoring. The cache includes an input digest, checkpoint identity and inference settings. On cache hits inference time is blank. Supply a fresh `--cache` directory for timings. To regenerate the optional figure, run `uv run --locked python plot_results.py`.
 
 ## Protocol
 

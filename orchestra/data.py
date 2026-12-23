@@ -111,3 +111,19 @@ def remix(paths, clip):
         else:
             background += part
     return background.astype("f"), section.astype("f")
+
+
+def check_clips(clips):
+    """Require the predeclared disjoint Mozart windows."""
+    with (ROOT / "check.csv").open(encoding="utf-8-sig") as f:
+        extra = [Clip(r["id"], r["work"], r["split"], int(r["start_s"]), int(r["end_s"]))
+                 for r in csv.DictReader(f)]
+    expected = [Clip(f"c{s:04d}", "Mozart", "check", s, s + 12) for s in range(15, 1800, 90)]
+    if extra != expected:
+        raise ValueError("The check set has changed.")
+    for c in extra:
+        for old in clips:
+            if c.id == old.id or (old.work == c.work and
+                    max(c.start_s-old.end_s, old.start_s-c.end_s) < 3):
+                raise ValueError(f"Insufficient separation from {old.id}")
+    return extra

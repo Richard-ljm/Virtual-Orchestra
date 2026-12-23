@@ -1,5 +1,5 @@
 {
-  "python": "3.13.14",
+  "python": "3.13.3",
   "os": "Windows",
   "device": "cpu",
   "threads": 4,

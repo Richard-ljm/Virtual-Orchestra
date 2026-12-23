@@ -7,7 +7,8 @@ import numpy as np
 import scipy
 import soundfile as sf
 import torch
-from .data import (CLARINETS, RATE, digest, manifest, read_stereo, remix,
+from .neural import fit, training_pair
+from .data import (ROOT, check_clips, CLARINETS, RATE, digest, manifest, read_stereo, remix,
                    stems, write_csv, write_json)
 from .dsp import EDGES, FFT, HOP, calibrate, check_pair, render, statistics
 from .evaluation import METHODS, measurements, regions, relative_change, summarize
@@ -15,7 +16,7 @@ from .export import audition, save_pair, tracks_for
 from .separator import CHECKSUM, HEADROOM, MODEL_ID, estimate
 
 
-def evaluate(clip, paths, model, gains, cache, audio):
+def evaluate(clip, paths, model, gains, net, cache, audio):
     b, c = remix(paths, clip)
     x = b + c
     masks = regions(c, b)
@@ -31,12 +32,12 @@ def evaluate(clip, paths, model, gains, cache, audio):
     rows = []
     for method in METHODS:
         start = perf_counter()
-        y, removed = render(x, d, method, gains)
+        y, removed = render(x, d, method, gains, net)
         elapsed = perf_counter() - start
         err = check_pair(x, y, removed)
         if audio:
             save_pair(folder, method, x, y, removed)
-        _, background_removed = render(b, bg_d, method, gains)
+        _, background_removed = render(b, bg_d, method, gains, net)
         scores = measurements(x, b, y, removed, background_removed, masks)
         inference_cost = 0.0 if method == "M0" else (
             None if inference is None else inference / clip.duration)
@@ -57,7 +58,7 @@ def choose_examples(rows):
         raise ValueError("Need at least two active development clips for the listening set.")
     best = active[-1]["id"]
     worst = min((r for r in rows if r["split"] == "validation" and r["id"] != best
-                 and r["method"] != "M0" and r["improvement_db"] is not None),
+                 and r["method"] in ("M1", "M2") and r["improvement_db"] is not None),
                 key=lambda r: r["improvement_db"])
     picks = {best: "best active M2", worst["id"]: "worst active " + worst["method"]}
     for r in rests:
@@ -67,7 +68,7 @@ def choose_examples(rows):
     raise ValueError("Need an additional development clip with a settled rest.")
 
 
-def examples(clips, paths, rows, model, gains, cache, samples, tables):
+def examples(clips, paths, rows, model, gains, net, cache, samples, tables):
     picks = choose_examples(rows)
     probes = []
     for clip in clips:
@@ -76,11 +77,11 @@ def examples(clips, paths, rows, model, gains, cache, samples, tables):
         b, c = remix(paths, clip)
         x = b + c
         d, _ = estimate(model, x, cache, clip.id)
-        tracks = tracks_for(x, d, gains)
+        tracks = tracks_for(x, d, gains, net)
         tracks["ideal"] = b
         tracks["ideal_minus_first"] = b + read_stereo(
             paths["Clarinet_2"], clip.start_s * RATE, len(x))
-        audition(samples / clip.id, tracks, ["M1", "M2", "full"],
+        audition(samples / clip.id, tracks, ["M1", "M2", "M3", "full"],
                  dict(**asdict(clip), reason=picks[clip.id], target="both clarinets",
                       **gains))
         # A solo probe tests susceptibility, distinct from source attribution in a mix.
@@ -93,8 +94,8 @@ def examples(clips, paths, rows, model, gains, cache, samples, tables):
             if np.mean(solo**2) < 1e-6:
                 continue
             pred, _ = estimate(model, solo, cache, clip.id + "-" + name)
-            for method in ("M1", "M2"):
-                y, removed = render(solo, pred, method, gains)
+            for method in ("M1", "M2", "M3"):
+                y, removed = render(solo, pred, method, gains, net)
                 probes.append(dict(id=clip.id, instrument=name, method=method,
                                    change_pct=relative_change(removed, solo),
                                    level_delta_db=float(10*np.log10(np.mean(y*y)/np.mean(solo*solo)))))
@@ -104,6 +105,8 @@ def examples(clips, paths, rows, model, gains, cache, samples, tables):
 
 def run(args, model):
     clips = manifest(args.manifest)
+    clips += check_clips(clips)
+    training, validation = [], []
     dev_paths = stems(args.data, "Tchaikovsky")
     totals = np.zeros((2, len(EDGES)+1))
     log = []
@@ -112,6 +115,7 @@ def run(args, model):
             continue
         b, c = remix(dev_paths, clip)
         d, seconds = estimate(model, b+c, args.cache, clip.id)
+        training.append(training_pair(b+c, d, c))
         totals += statistics(d, c)
         log.append(dict(**asdict(clip), inference_s=seconds))
         print("fit", clip.id, flush=True)
@@ -120,20 +124,32 @@ def run(args, model):
                  manifest_sha256=digest(args.manifest), training_split="fit",
                  cross=totals[0].tolist(), energy=totals[1].tolist())
     tables = args.results
+    for clip in clips:
+        if clip.split == "validation":
+            b, c = remix(dev_paths, clip)
+            d, _ = estimate(model, b+c, args.cache, clip.id)
+            validation.append(training_pair(b+c, d, c))
+    net = fit(training, validation, tables, {
+        "fit_ids": [c.id for c in clips if c.split == "fit"],
+        "validation_ids": [c.id for c in clips if c.split == "validation"],
+        "manifest_sha256": gains["manifest_sha256"], "separator_sha256": CHECKSUM,
+        "check_sha256": digest(ROOT / "check.csv"),
+    })
+    gains["m3_sha256"] = digest(tables / "m3.pt")
     write_json(tables / "gains.json", gains)
     write_csv(tables / "fit.csv", log)
     print("Frozen gains:", gains["M1"], gains["M2"], flush=True)
     frozen = json.loads((tables / "gains.json").read_text(encoding="utf-8"))
     rows = []
-    for split in ("validation", "test"):
+    for split in ("validation", "test", "check"):
         paths = dev_paths if split == "validation" else stems(args.data, "Mozart")
         for clip in clips:
             if clip.split == split:
-                rows.extend(evaluate(clip, paths, model, frozen, args.cache, args.audio))
+                rows.extend(evaluate(clip, paths, model, frozen, net, args.cache, args.audio))
                 print(split, clip.id, rows[-1]["improvement_db"], flush=True)
         write_csv(tables / "metrics.csv", rows)
         if split == "validation":
-            examples(clips, paths, rows, model, frozen, args.cache, args.samples, tables)
+            examples(clips, paths, rows, model, frozen, net, args.cache, args.samples, tables)
     write_csv(tables / "summary.csv", summarize(rows))
     write_json(tables / "runtime.json", dict(python=platform.python_version(), os=platform.system(),
                device="cpu", threads=torch.get_num_threads(), numpy=np.__version__,

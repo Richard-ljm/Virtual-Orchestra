@@ -55,10 +55,10 @@ def blind_set(samples, destination):
             shutil.copyfile(path.parent / (name + ".flac"), out / f"{index + 1}.flac")
 
 
-def tracks_for(x, d, gains):
+def tracks_for(x, d, gains, net=None):
     tracks = {"M0": x}
-    for method in ("M1", "M2", "full"):
-        y, removed = render(x, d, method, gains)
+    for method in ["M1", "M2", "full"] + (["M3"] if net is not None else []):
+        y, removed = render(x, d, method, gains, net)
         check_pair(x, y, removed)
         tracks[method] = y
         tracks[method + "_removed"] = removed

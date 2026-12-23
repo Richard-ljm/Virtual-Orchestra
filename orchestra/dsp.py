@@ -35,7 +35,12 @@ def calibrate(totals):
     return {"M1": alpha, "M2": gains.tolist()}
 
 
-def render(x, d, method, gains):
+def render(x, d, method, gains, net=None):
+    if method == "M3":
+        from .neural import predict
+        if net is None:
+            raise ValueError("M3 requires a trained gain network.")
+        return predict(x, d, net)[:2]
     if method == "M0":
         return x.copy(), np.zeros_like(x)
     if method == "M1":

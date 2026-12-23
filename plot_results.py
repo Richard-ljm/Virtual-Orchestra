@@ -1,48 +1,75 @@
-"""Plot every eligible Mozart passage, keeping each M1/M2 pair together."""
+"""Rebuild the paired passage comparison and the training curves."""
 import argparse
 import csv
+import json
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-NAVY, TEAL, ORANGE = "#142C42", "#007770", "#B44820"
-GRID = "#D9E2E6"
+NAVY, TEAL, RUST = "#122E44", "#00746D", "#AC4123"
+BLUE = "#426BB0"
+
+
+def read_csv(path):
+    with path.open(encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def style(ax):
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="#DCE5EA", linewidth=.8)
+    ax.tick_params(colors=NAVY, length=0, pad=6)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
 
 
 def plot(folder):
-    with (folder / "metrics.csv").open(encoding="utf-8") as f:
-        rows = [r for r in csv.DictReader(f) if r["split"] == "test"]
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), gridspec_kw={"width_ratios": [1.75, 1]})
-    fig.subplots_adjust(left=.072, right=.98, top=.73, bottom=.21, wspace=.26)
-    fig.text(.02, .91, "Mozart 40   /   Held-out passages", color=NAVY, weight="bold", fontsize=18)
-    fig.text(.02, .825, "Each pair represents one 12-second passage, ordered by the uniform result within each panel.",
-             color=NAVY, fontsize=11)
-    for ax, key, title in zip(axes, ("improvement_db", "rest_change_pct"),
-                              ("Active error improvement (dB)    ↑ better", "Rest change (% RMS)    ↓ better")):
-        series = [{r["id"]: float(r[key]) for r in rows if r["method"] == m and r[key]}
-                  for m in ("M1", "M2")]
-        ids = sorted(series[0], key=series[0].get)
-        x = np.arange(len(ids)) + 1
-        m1, m2 = [np.array([d[i] for i in ids]) for d in series]
-        ax.set_axisbelow(True)
-        ax.grid(axis="y", color=GRID, lw=.7)
-        ax.axhline(0, color=NAVY, lw=1)
-        ax.vlines(x, m1, m2, color="#899EAA", lw=1.2)
-        ax.scatter(x, m1, color=TEAL, s=33, marker="o", label="M1   Uniform", zorder=3)
-        ax.scatter(x, m2, color=ORANGE, s=26, marker="D", label="M2   Six bands", zorder=4,
-                   edgecolors="white", linewidths=.55)
-        ax.set_title(title, loc="left", color=NAVY, weight="bold", fontsize=11, pad=12)
+    rows = read_csv(folder / "metrics.csv")
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), gridspec_kw={"width_ratios": [2, 1]})
+    fig.subplots_adjust(left=.052, right=.98, top=.75, bottom=.19, wspace=.15)
+    fig.text(.02, .91, "Mozart 40   /   Active error improvement (dB)", color=NAVY, weight="bold", fontsize=17)
+    fig.text(.02, .83, "Higher is better. Within each panel, passages are sorted by the uniform gain result.", color=NAVY)
+    for ax, split, title in zip(axes, ["test", "check"], ["Original benchmark", "Additional passages"]):
+        style(ax)
+        records = {(r["id"], r["method"]): float(r["improvement_db"]) for r in rows
+                   if r["split"] == split and r["improvement_db"]}
+        ids = sorted([i for i, m in records if m == "M1"], key=lambda i: records[i, "M1"])
+        x = np.arange(1, len(ids)+1)
+        ax.axhline(0, color=NAVY, lw=.9)
+        for name, label, color, marker in [
+                ("M1", "Uniform", BLUE, "o"), ("M2", "Static bands", RUST, "D"),
+                ("M3", "Neural bands", TEAL, "^")]:
+            values = [records[i, name] for i in ids]
+            ax.scatter(x, values, color=color, label=name+"   "+label, marker=marker, s=38,
+                       edgecolors="white", linewidths=.6)
+        ax.set_title(f"{title}   /   n = {len(ids)}", loc="left", weight="bold", color=NAVY, pad=8)
         ax.set_xlim(0, len(x)+1)
         ax.set_xticks([1, *range(10 if len(x)>30 else 5, len(x)-2, 10 if len(x)>30 else 5), len(x)])
-        ax.tick_params(length=0, labelcolor=NAVY, pad=6)
-        for side in ax.spines.values():
-            side.set_visible(False)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower left", bbox_to_anchor=(.045, .01),
-               ncol=2, frameon=False, labelcolor=NAVY)
-    fig.text(.98, .065, "A passage can contain both activity and rest.", ha="right", color=NAVY)
-    fig.savefig(folder / "mozart.png", dpi=165, facecolor="white")
+    lo, hi = zip(*(ax.get_ylim() for ax in axes))
+    for ax in axes:
+        ax.set_ylim(min(lo), max(hi))
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, frameon=False)
+    fig.savefig(folder / "mozart.png", dpi=165)
+    plt.close(fig)
+
+    history = read_csv(folder / "history.csv")
+    best = json.loads((folder / "training.json").read_text())["best_epoch"]
+    epoch = [int(r["epoch"]) for r in history]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+    for ax, key, color in zip(axes, ["train", "validation"], [BLUE, TEAL]):
+        style(ax)
+        values = [float(r[key]) for r in history]
+        ax.plot(epoch, values, lw=2, color=color)
+        ax.axvline(best, color=RUST, lw=1, ls="--")
+        ax.scatter([best], [values[best-1]], color=RUST, zorder=4)
+        ax.set_title(key.capitalize()+" objective", loc="left", color=NAVY, weight="bold")
+        ax.set_xlabel(f"Epoch   /   selected {best}", color=NAVY)
+        ax.ticklabel_format(axis="y", useOffset=False)
+    fig.tight_layout(pad=1.5)
+    fig.savefig(folder / "training.png", dpi=160)
+    plt.close(fig)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 import numpy as np
+from orchestra.data import check_clips
 import soundfile as sf
 from orchestra.data import RATE, digest, manifest
 from orchestra.dsp import calibrate
@@ -29,11 +30,26 @@ def verify(root):
     derived = calibrate(np.array([gains["cross"], gains["energy"]]))
     for method in derived:
         np.testing.assert_allclose(derived[method], gains[method])
+    training = json.loads((tables / "training.json").read_text())
+    require(digest(tables / "m3.pt") == gains["m3_sha256"], "M3 weights mismatch")
+    require(training["check_sha256"] == digest(Path(__file__).with_name("check.csv")), "Check split changed")
+    for split in ("fit", "validation"):
+        require(training[split+"_ids"] == [c.id for c in clips if c.split == split], split)
+    history = read_rows(tables / "history.csv")
+    require(len(history) == training["epochs"], "Truncated history")
+    best = min(history, key=lambda r: float(r["validation"]))
+    require(int(best["epoch"]) == training["best_epoch"], "Checkpoint selection")
+    np.testing.assert_allclose(float(best["validation"]), training["best_validation"])
+    clips += check_clips(clips)
+    lookup = {c.id: c for c in clips}
     rows = read_rows(tables / "metrics.csv")
     expected = {(c.id, m) for c in clips if c.split != "fit" for m in METHODS}
     require(len(rows) == len(expected) and {(r["id"], r["method"]) for r in rows} == expected,
             "Missing or duplicate comparisons")
     for r in rows:
+        c = lookup[r["id"]]
+        require((c.work, c.split, c.start_s, c.end_s) ==
+                (r["work"], r["split"], int(r["start_s"]), int(r["end_s"])), c.id)
         for key in list(r)[6:]:
             r[key] = float(r[key]) if r[key] else None
         require(r["reconstruction_peak"] < 2e-6, r["id"])
@@ -44,7 +60,7 @@ def verify(root):
             require(r["improvement_db"] is None, "Silent target given a score")
         require(bool(r["rest_s"]) == (r["rest_change_pct"] is not None), r["id"])
     summary = read_rows(tables / "summary.csv")
-    require(len(summary) == 6, "Incomplete summary")
+    require(len(summary) == 3 * len(METHODS), "Incomplete summary")
     for recorded, computed in zip(summary, summarize(rows), strict=True):
         for key, val in computed.items():
             if val is None or isinstance(val, str):
@@ -67,7 +83,8 @@ def verify(root):
             require(data.shape == (info["samples"], 2) and rate == RATE, str(p))
             audio[p.stem] = data
         require(info["stereo_gain"] == .25, "Listening gain changed")
-        require({"M0", "M1", "M2", "full"} <= set(info["blind_order"]), folder.name)
+        require(info["m3_sha256"] == gains["m3_sha256"], "Wrong listening checkpoint")
+        require(set(METHODS) <= set(info["blind_order"]), folder.name)
         for method in info["blind_order"]:
             if method != "M0":
                 residual = audio["M0"] - audio[method] - audio[method + "_removed"]

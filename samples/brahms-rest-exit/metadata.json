@@ -9,6 +9,7 @@
   "alignment_sha256": "c66804910bf87b16fb92f1233ae16a9fe4e7f09a220a00b7c428f60c56fcc51e",
   "model": "SynthSOD-woodwinds/shared-stereo-mask-v1",
   "weights": "c0df32c6a9ee50f066ef3f1c0edda3d040d4f328ff876759bd0ec4fd8f2ae828",
+  "m3_sha256": "193999ac18423a46ec2f5141bd45673d9366b85c0ea11c91896135ccf977c8d2",
   "M1": 0.8971980293674768,
   "M2": [
     1.0,
@@ -31,14 +32,16 @@
   "max_reconstruction_error": {
     "M1": 3.0517578125e-05,
     "M2": 3.0517578125e-05,
+    "M3": 3.0517578125e-05,
     "full": 3.0517578125e-05,
     "gated": 3.0517578125e-05
   },
   "blind_order": [
-    "gated",
-    "M1",
     "full",
+    "M1",
+    "M3",
     "M0",
-    "M2"
+    "M2",
+    "gated"
   ]
 }

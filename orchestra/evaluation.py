@@ -6,7 +6,7 @@ from .data import RATE
 from .dsp import EPS
 
 BLOCK = RATE // 10
-METHODS = ("M0", "M1", "M2")
+METHODS = ("M0", "full", "M1", "M2", "M3")
 
 
 def energy(x):
@@ -47,7 +47,7 @@ def measurements(x, b, y, removed, background_removed, masks):
 
 def summarize(rows):
     result = []
-    for split in ("validation", "test"):
+    for split in ("validation", "test", "check"):
         for method in METHODS:
             group = [r for r in rows if r["split"] == split and r["method"] == method]
             active = [r for r in group if r["improvement_db"] is not None]
