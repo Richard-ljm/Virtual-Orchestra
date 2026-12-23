@@ -57,7 +57,9 @@ The adapter multiplies X by 0.25, resamples to 44.1 kHz and feeds the mean stere
 
 At 48 kHz, calibration uses a 4,096-sample Hann window and a 1,024-sample hop. The band boundaries are 125, 250, 500, 1,000 and 2,000 Hz. M1 pools all bins. M2 pools each band over fitting clips, time and both channels.
 
-`a = clip( Re ∑ conj(D) C  /  (∑ |D|² + 10⁻¹²), 0, 1 )`
+$$
+a = \operatorname{clip}\!\left(\frac{\operatorname{Re}\!\left(\sum_i\; \overline{D}_{i}\,C_i\right)}{\sum_i\; |D_i|^2 + 10^{-12}},\,0,\,1\right)
+$$
 
 M1 fitted 0.8972. M2 fitted 1.000, 1.000, 0.420, 0.943, 1.000 and 1.000 from low to high. These are fractions of the estimate to subtract. They do not describe clarinet purity.
 
@@ -89,7 +91,9 @@ The objective is a normalized spectral loss. Its values cannot be compared direc
 
 A positive score means less error against the ideal backing track than M0 during clarinet activity. This measure cannot establish how loud the remaining clarinet is.
 
-`Active improvement (dB) = 10 log₁₀ [ (∑ |X − B|² + ε) / (∑ |Y − B|² + ε) ]`
+$$
+\mathrm{Active\ improvement\ (dB)} = 10\,\log_{10}\!\left[\frac{\sum_i\; |X_i - B_i|^2 + \varepsilon}{\sum_i\; |Y_i - B_i|^2 + \varepsilon}\right]
+$$
 
 Activity requires a 100 ms block of C at or above −50 dBFS RMS. A rest requires C at or below −80 dBFS across a ±500 ms guard and B at or above −65 dBFS. Intermediate blocks are omitted. Rest change is 100 × RMS(Y − X) / RMS(X). The B-only probe runs the separator again on B and measures change relative to B over the whole clip.
 
