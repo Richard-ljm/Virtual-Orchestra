@@ -6,6 +6,19 @@ Can a small PyTorch network learn when and how strongly to subtract a frozen cla
 
 [Original baseline report](Report.pdf) · [Listen to the comparisons](#listening-guide) · [Results by passage](results/metrics.csv) · [Reproduce the study](#reproduce-the-study)
 
+## Run the Streamlit demo
+
+Clone the repository and run these commands from its root with [uv](https://docs.astral.sh/uv/) installed.
+
+```bash
+uv sync --locked
+uv run --locked streamlit run app.py
+```
+
+Open [localhost:8501](http://localhost:8501). Select one of seven passages, compare treatments, then choose **M3 → Run M3 on this passage** to compute the gain map and download a fresh WAV. **Compare** shows both Mozart evaluations and validation. **Training** shows the learning curves and the report.
+
+No source recordings or external separator weights are needed for this demo. It runs the included MLP on the released 16-bit mix and estimated section, undoing the playback gain first. The full study below runs X-UMX and scores the original floating-point estimates.
+
 ![Active error improvement on both Mozart sets](results/mozart.png)
 
 ## What the numbers mean
@@ -99,7 +112,7 @@ See the [follow-up protocol](PROTOCOL.md) for the predeclared neural comparison 
 1. [The manifest](manifest.csv) fixes 12-second excerpts every 30 seconds. Tchaikovsky's *Romeo and Juliet* supplies 26 fit clips (0–762 s) and 18 validation clips (810–1332 s). Mozart supplies 60 test clips (0–1782 s). Each range includes gaps. No context crosses a clip boundary. Only validation supplies reference listening examples.
 2. Check [the 47 source files](results/inputs.csv) for the expected instrument roster, sample rate and channels. Sum stems at their original gain. The two early-ending percussion files are zero-padded at the tail. Never normalize individual stems.
 3. The [inference adapter](orchestra/separator.py) loads the published woodwind parameters with a pinned SHA-256. It scales the input by 0.25, resamples to 44.1 kHz and computes the X-UMX clarinet mask from the channel-mean magnitude. The same mask multiplies both complex channels. Six-second windows overlap by one second with complementary fades. Centered transforms, zero-phase resampling, exact length cropping and inverse scaling restore the 48 kHz sample clock. There is no Wiener refinement. An impulse test checks for lag and channel leakage across a join.
-4. [Calibration](orchestra/dsp.py) uses Hann STFTs with 4096 samples and a 1024-sample hop. Pool the real cross product of D and C and the energy of D over both channels and all fit frames. Divide the two totals with ε = 10⁻¹² and clip to [0, 1]. M1 pools all bins. M2 splits at 125, 250, 500, 1000 and 2000 Hz and falls back to M1 for negligible energy. The six fitted coefficients are **1.000, 1.000, 0.420, 0.943, 1.000, 1.000**. Only the saved gains are needed for rendering.
+4. [Calibration](orchestra/dsp.py) uses Hann STFTs with 4096 samples and a 1024-sample hop. Pool the real cross product of D and C and the energy of D over both channels and all fit frames. Divide the two totals with ε = 10⁻¹² and clip to [0, 1]. M1 pools all bins. M2 splits at 125, 250, 500, 1000 and 2000 Hz and falls back to M1 for negligible energy. The six fitted coefficients are **1.000, 1.000, 0.420, 0.943, 1.000, 1.000**. Static methods use saved gains. M3 uses its saved weights and feature statistics.
 5. [Evaluation](orchestra/evaluation.py) uses 100 ms stereo RMS blocks. Activity requires C ≥ −50 dBFS. Rest requires C ≤ −80 dBFS throughout a ±500 ms neighborhood, a complete guard interval and B ≥ −65 dBFS. Ignore intermediate blocks. Score actual reconstructed audio. The maximum float reconstruction error was 1.20 × 10⁻⁷ or less. FLAC pairs are checked again after quantization.
 
 ## Sources and reuse
